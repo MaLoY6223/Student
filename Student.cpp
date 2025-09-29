@@ -1,275 +1,217 @@
-﻿#include <iostream>
+#include <iostream>
 #include <string>
-#include <windows.h>
 #include <fstream>
-
 using namespace std;
 
-const int SIZE_OF_STUDENTS = 100;
-const string FILE_OF_DATA = "MyFile.txt"; //Путь к файлу
-
-struct Student
-{
-    string name;
-    string surname;
-    int age;
+// Struktura dlya predstavleniya studenta
+struct Student {
+	string name;     // Imya studenta
+	string surname;  // Familiya studenta
+	int age;         // Vozrast studenta
 };
 
-// Прототипы функций
-void showMenu(Student* arr_of_students, int& number_of_students);
-void inputStudents(Student* arr_of_students, int& number_of_students);
-void inputOneStudent(Student* arr_of_students, int position);
-void addStudent(Student* arr_of_students, int& number_of_students);
-void delStudent(Student* arr_of_students, int& number_of_students);
-void changeStudent(Student* arr_of_students, int number_of_students);
-void showStudents(Student* arr_of_students, int number_of_students);
-bool isArrayEmpty(int number_of_students);
+// Global'nye peremennye
+Student* students = nullptr; // Ukazatel' na massiv studentov
+int studentCount = 0;        // Tekushchee kolichestvo studentov
+int capacity = 0;            // Maksimal'naya vmeschaemost' massiva
+const string FILE_OF_DATA = "students.txt"; // Imya faila dlya hraneniya dannykh
 
-// Запись в файл (если что-то было в файле, то исходные данные будут удалены):
-void writeFileStudents(Student* arr_of_students, int number_of_students);
-
-// Чтение из файла в массив:
-void readFileStudents(Student* arr_of_students, int& number_of_students);
-
-int main()
-{
-    SetConsoleCP(1251);
-    SetConsoleOutputCP(1251);
-
-    Student arr_of_students[SIZE_OF_STUDENTS];
-    int number_of_students = 0;
-
-    readFileStudents(arr_of_students, number_of_students);
-
-    showMenu(arr_of_students, number_of_students);
-
-    writeFileStudents(arr_of_students, number_of_students);
-
-    return 0;
+// Uvelichenie razmera massiva pri neobkhodimosti
+void resizeArray() {
+	int newCapacity = (capacity == 0) ? 2 : capacity * 2;
+	Student* newArray = new Student[newCapacity];
+	for (int i = 0; i < studentCount; i++) {
+		newArray[i] = students[i];
+	}
+	delete[] students;
+	students = newArray;
+	capacity = newCapacity;
 }
 
-// Вывод меню и обработка выбора пользователя
-void showMenu(Student* arr_of_students, int& number_of_students)
-{
-    while (true)
-    {
-        cout << "=== МЕНЮ УПРАВЛЕНИЯ СТУДЕНТАМИ ===" << endl;
-        cout << "1. Заполнить массив студентами" << endl;
-        cout << "2. Добавить студента" << endl;
-        cout << "3. Удалить студента" << endl;
-        cout << "4. Изменить данные студента" << endl;
-        cout << "5. Показать всех студентов" << endl;
-        cout << "6. Выход" << endl;
-        cout << "Выберите действие: " << endl;
-
-        int item;
-        cin >> item;
-        cout << endl;
-
-        if (item == 6) break;
-
-        switch (item) {
-        case 1:
-            inputStudents(arr_of_students, number_of_students);
-            break;
-        case 2:
-            addStudent(arr_of_students, number_of_students);
-            break;
-        case 3:
-            if (!isArrayEmpty(number_of_students))
-            {
-                delStudent(arr_of_students, number_of_students);
-            }
-            break;
-        case 4:
-            if (!isArrayEmpty(number_of_students))
-            {
-                changeStudent(arr_of_students, number_of_students);
-            }
-            break;
-        case 5:
-            if (!isArrayEmpty(number_of_students))
-            {
-                showStudents(arr_of_students, number_of_students);
-            }
-            break;
-        case 6:
-            cout << "Выход из программы" << endl;
-            break;
-        default:
-            cout << "Неверный выбор! Попробуйте снова" << endl;
-        }
-
-        cout << endl;
-
-    }
+// Sohranenie dannykh v fail
+void saveToFile() {
+	ofstream fout(FILE_OF_DATA);
+	if (!fout) {
+		cout << "Oshibka pri otkrytii faila dlya zapisi.\n";
+		return;
+	}
+	fout << studentCount << endl;
+	for (int i = 0; i < studentCount; i++) {
+		fout << students[i].name << " "
+			<< students[i].surname << " "
+			<< students[i].age << endl;
+	}
+	fout.close();
+	cout << "Dannye sohraneny v fail.\n";
 }
 
-// Заполнение массива студентами
-void inputStudents(Student* arr_of_students, int& number_of_students)
-{
-    cout << "=== ЗАПОЛНЕНИЕ МАССИВА СТУДЕНТАМИ ===" << endl;
-    cout << "Сколько студентов вы хотите добавить? (максимум " << SIZE_OF_STUDENTS << "): ";
-    int count;
-    cin >> count;
-
-    if (count < 0 || count > SIZE_OF_STUDENTS) {
-        cout << "Некорректное количество студентов!" << endl;
-        return;
-    }
-
-    if (number_of_students + count > SIZE_OF_STUDENTS) {
-        cout << "Недостаточно места в массиве! Доступно мест: " << SIZE_OF_STUDENTS - number_of_students << endl;
-        return;
-    }
-
-    for (int i = 0; i < count; i++) {
-        cout << "Студент " << i + 1 << ":" << endl;
-        inputOneStudent(arr_of_students, number_of_students);
-
-        number_of_students++;
-    }
-
-    cout << "Добавлено " << count << " студентов!" << endl;
+// Zagruzka dannykh iz faila
+void loadFile() {
+	ifstream fin(FILE_OF_DATA);
+	if (!fin) {
+		cout << "Fail ne naiden.\n";
+		return;
+	}
+	fin >> studentCount;
+	capacity = studentCount;
+	delete[] students;
+	students = new Student[capacity];
+	for (int i = 0; i < studentCount; i++) {
+		fin >> students[i].name >> students[i].surname >> students[i].age;
+	}
+	fin.close();
+	cout << "Zagruzheno " << studentCount << " studentov iz faila.\n";
 }
 
-void inputOneStudent(Student* arr_of_students, int position)
-{
-    if (position < SIZE_OF_STUDENTS)
-    {
-        cout << "Имя: ";
-        cin >> arr_of_students[position].name;
-        cout << "Фамилия: ";
-        cin >> arr_of_students[position].surname;
-        cout << "Возраст: ";
-        cin >> arr_of_students[position].age;
-    }
+// Vyvod menyu v konsol
+void showMenu() {
+	cout << "\nMenu:\n";
+	cout << "1. Pokazat vsekh studentov\n";
+	cout << "2. Dobavit studenta\n";
+	cout << "3. Redaktirovat studenta\n";
+	cout << "4. Udalit studenta\n";
+	cout << "5. Vvesti neskol'ko studentov\n";
+	cout << "6. Sohranit studentov v fail\n";
+	cout << "7. Zagruzit studentov iz faila\n";
+	cout << "0. Vyiti\n";
+	cout << "Vash vybor: ";
 }
 
-// Добавление студента в массив
-void addStudent(Student* arr_of_students, int& number_of_students)
-{
-    if (number_of_students >= SIZE_OF_STUDENTS) {
-        cout << "Массив заполнен! Невозможно добавить нового студента.\n";
-        return;
-    }
-
-    cout << "=== ДОБАВЛЕНИЕ НОВОГО СТУДЕНТА ===" << endl;
-    inputOneStudent(arr_of_students, number_of_students);
-
-    number_of_students++;
-    cout << "Студент успешно добавлен!" << endl;
+// Vyvod spiska studentov
+void showStudents() {
+	if (studentCount == 0) {
+		cout << "Spisok studentov pust.\n";
+		return;
+	}
+	for (int i = 0; i < studentCount; i++) {
+		cout << i + 1 << ". " << students[i].name << " "
+			<< students[i].surname << ", vozrast: " << students[i].age << "\n";
+	}
 }
 
-// Удаление студента из массива
-void delStudent(Student* arr_of_students, int& number_of_students)
-{
-    cout << "=== УДАЛЕНИЕ СТУДЕНТА ===" << endl;
-    showStudents(arr_of_students, number_of_students);
-
-    int position;
-    cout << "Введите номер студента для удаления (1-" << number_of_students << "): ";
-    cin >> position;
-
-    if (position < 1 || position > number_of_students) {
-        cout << "Неверный номер студента!" << endl;
-        return;
-    }
-
-    // Сдвигаем элементы массива
-    for (int i = position - 1; i < number_of_students - 1; i++) {
-        arr_of_students[i] = arr_of_students[i + 1];
-    }
-
-    number_of_students--;
-    cout << "Студент успешно удален!" << endl;
+// Dobavlenie odnogo studenta
+void addStudent() {
+	if (studentCount >= capacity) {
+		resizeArray();
+	}
+	Student add;
+	cout << "Vvedite imya: ";
+	cin >> add.name;
+	cout << "Vvedite familiyu: ";
+	cin >> add.surname;
+	cout << "Vvedite vozrast: ";
+	cin >> add.age;
+	students[studentCount++] = add;
+	cout << "Student dobavlen.\n";
 }
 
-// Изменение данных о студенте
-void changeStudent(Student* arr_of_students, int number_of_students)
-{
-    cout << "=== ИЗМЕНЕНИЕ ДАННЫХ СТУДЕНТА ===" << endl;
-    showStudents(arr_of_students, number_of_students);
-
-    int position;
-    cout << "Введите номер студента для изменения (1-" << number_of_students << "): ";
-    cin >> position;
-
-    if (position < 1 || position > number_of_students) {
-        cout << "Неверный номер студента!" << endl;
-        return;
-    }
-
-    cout << "Текущие данные студента #" << position << ":" << endl;
-    cout << "Имя: " << arr_of_students[position - 1].name << endl;
-    cout << "Фамилия: " << arr_of_students[position - 1].surname << endl;
-    cout << "Возраст: " << arr_of_students[position - 1].age << endl;
-
-    cout << "Введите новые данные: ";
-    inputOneStudent(arr_of_students, position - 1);
-
-    cout << "Данные студента успешно изменены!" << endl;
+// Redaktirovanie dannykh studenta
+void changeStudent() {
+	if (studentCount == 0) {
+		cout << "Net studentov dlya redaktirovaniya.\n";
+		return;
+	}
+	showStudents();
+	cout << "Vvedite nomer studenta dlya redaktirovaniya: ";
+	int index;
+	cin >> index;
+	if (index <= 0 || index > studentCount) {
+		cout << "Nekorrektnyy nomer.\n";
+		return;
+	}
+	index--;
+	cout << "Novoe imya: ";
+	cin >> students[index].name;
+	cout << "Novaya familiya: ";
+	cin >> students[index].surname;
+	cout << "Novyy vozrast: ";
+	cin >> students[index].age;
+	cout << "Dannye studenta obnovleny.\n";
 }
 
-// Вывод содержимого массива на экран
-void showStudents(Student* arr_of_students, int number_of_students)
-{
-    cout << "=== СПИСОК СТУДЕНТОВ ===" << endl;
-    for (int i = 0; i < number_of_students; i++) {
-        cout << i + 1 << ". " << arr_of_students[i].surname << " "
-            << arr_of_students[i].name << ", возраст: "
-            << arr_of_students[i].age << " лет" << endl;
-    }
-    cout << "Всего студентов: " << number_of_students << endl;
+// Udaleniye studenta iz spiska
+void deleteStudent() {
+	if (studentCount == 0) {
+		cout << "Net studentov dlya udaleniya.\n";
+		return;
+	}
+	showStudents();
+	cout << "Vvedite nomer studenta dlya udaleniya: ";
+	int index;
+	cin >> index;
+	if (index <= 0 || index > studentCount) {
+		cout << "Nekorrektnyy nomer.\n";
+		return;
+	}
+	index--;
+	for (int i = index; i < studentCount - 1; i++) {
+		students[i] = students[i + 1];
+	}
+	studentCount--;
+	cout << "Student udalën.\n";
 }
 
-bool isArrayEmpty(int number_of_students)
-{
-    if (number_of_students == 0) {
-        cout << "Массив пуст!" << endl;
-        return true;
-    }
-    else return false;
+// Vvod neskol'kikh studentov
+void inputStudents() {
+	int count;
+	cout << "Skol'ko studentov vvesti: ";
+	cin >> count;
+	if (count <= 0) {
+		cout << "Nekorrektnoe chislo.\n";
+		return;
+	}
+	for (int i = 0; i < count; i++) {
+		if (studentCount >= capacity) {
+			resizeArray();
+		}
+		Student add;
+		cout << "Student " << i + 1 << ":\n";
+		cout << "Imya: ";
+		cin >> add.name;
+		cout << "Familiya: ";
+		cin >> add.surname;
+		cout << "Vozrast: ";
+		cin >> add.age;
+		students[studentCount++] = add;
+	}
+	cout << count << " studentov dobavleno.\n";
 }
 
-void readFileStudents(Student* arr_of_students, int& number_of_students)
-{
-    ifstream fin(FILE_OF_DATA, ios::in); //Открыли файл для чтения
-    if (fin.is_open())
-    {
-        int i = 0;
-        while (!fin.eof())
-        {
-            if (i < SIZE_OF_STUDENTS)
-            {
-                fin >> arr_of_students[i].name
-                    >> arr_of_students[i].surname
-                    >> arr_of_students[i].age;
-                i++;
-            }
-            else
-            {
-                cout << "В статическом массиве больше нет места! Зовите программиста!" << endl;
-                break;
-            }
-        }
-        number_of_students = i;
-    }
-    fin.close();  //Закрыли файл
-}
-
-void writeFileStudents(Student* arr_of_students, int number_of_students)
-{
-    ofstream fout(FILE_OF_DATA, ios::out);  //Открыли файл для записи
-    for (int i = 0; i < number_of_students; i++)
-    {
-        fout << arr_of_students[i].name << " "
-            << arr_of_students[i].surname << " "
-            << arr_of_students[i].age;
-        if (i < number_of_students - 1)
-        {
-            fout << endl;
-        }
-    }
-    fout.close();
+// Glavnaya funktsiya programmy
+int main() {
+	loadFile(); // Zagruzka dannykh pri zapuske
+	while (true) {
+		showMenu(); // Vyvod menyu
+		int choice;
+		cin >> choice;
+		switch (choice) {
+		case 1:
+			showStudents();
+			break;
+		case 2:
+			addStudent();
+			break;
+		case 3:
+			changeStudent();
+			break;
+		case 4:
+			deleteStudent();
+			break;
+		case 5:
+			inputStudents();
+			break;
+		case 6:
+			saveToFile();
+			break;
+		case 7:
+			loadFile();
+			break;
+		case 0:
+			cout << "Vyhod iz programmy.\n";
+			delete[] students;
+			return 0;
+		default:
+			cout << "Nekorrektnyy vybor, povtorite.\n";
+		}
+	}
 }
